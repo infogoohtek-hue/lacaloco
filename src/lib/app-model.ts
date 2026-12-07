@@ -10,6 +10,7 @@ export type Submission = {
   title: string;
   detail: string;
   address: string;
+  area?: string;
   category: string;
   price: string;
   opens: string;
@@ -55,6 +56,7 @@ export type Viewer = {
   name: string;
   email?: string;
   guest: boolean;
+  admin: boolean;
   plus: boolean;
   plusUntil: string | null;
   points: number;
@@ -72,6 +74,8 @@ export type AppData = {
   community: Submission[];
   groups: Group[];
   plans: Plan[];
+  venueImages: string[];
+  legacyImported: boolean;
 };
 
 export const labels: Record<SubmissionKind, string> = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Check, ChevronRight, Crown, Search, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Crown, Link2, Search, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { Group, Plan, Viewer } from "@/lib/app-model";
@@ -15,6 +15,30 @@ function venueHint(venue: Venue, time: string) {
   if (hint.startsWith("Đã đóng") || hint.startsWith("Qua giờ")) return "Giờ hẹn có thể nằm ngoài giờ mở của quán.";
   if (hint.startsWith("Đang mở")) return "Giờ hẹn nằm trong khung giờ quán đã công bố.";
   return "Chưa đủ dữ liệu để xác nhận giờ mở. Nên gọi quán trước.";
+}
+
+function SharePlan({ id }: { id: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  const path = "/keo/" + id;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+      setState("copied");
+    } catch {
+      setState("manual");
+    }
+  }
+  return (
+    <div className="plan-sharing">
+      <div className="action-row">
+        <Button className="soft-button" variant="outline" onClick={copy}><Link2 size={17} /> Sao chép link kèo</Button>
+        <a className="text-link" href={path} target="_blank" rel="noreferrer">Mở link</a>
+      </div>
+      {state === "copied" && <p className="muted small" role="status">Đã sao chép link kèo.</p>}
+      {state === "manual" && <input className="field" value={new URL(path, window.location.origin).href}
+        aria-label="Link kèo để sao chép" readOnly onFocus={(event) => event.target.select()} />}
+    </div>
+  );
 }
 
 function PlanList({ plans, groups, byId, run, onCreate }: {
@@ -44,8 +68,9 @@ function PlanList({ plans, groups, byId, run, onCreate }: {
             </button>;
           })}
         </div>
+        <SharePlan id={plan.id} />
         {!plan.closed && <div className="action-row">
-          <Button className="brand-button" disabled={!plan.voted} onClick={() => run({ type: "closePlan", plan: plan.id }, "Đã chốt quán cho lịch hẹn.")}>Chốt quán</Button>
+          <Button className="brand-button" disabled={!plan.voted || !byId.has(plan.voted)} onClick={() => run({ type: "closePlan", plan: plan.id }, "Đã chốt quán cho lịch hẹn.")}>Chốt quán</Button>
         </div>}
       </article>
     );
@@ -57,7 +82,7 @@ function CreatePlan({ venues, groups, preselected, run, onCreated, busy }: {
 }) {
   const [chosen, setChosen] = useState<string[]>(preselected ? [preselected] : []);
   const [filter, setFilter] = useState("");
-  const shown = venues.filter((venue) => !venue.hours.startsWith("Không còn") && normalize(`${venue.name} ${venue.kind}`).includes(normalize(filter)));
+  const shown = venues.filter((venue) => !venue.hours.startsWith("Không còn") && normalize(`${venue.name} ${venue.kind} ${venue.address} ${venue.area ?? ""}`).includes(normalize(filter)));
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -70,7 +95,7 @@ function CreatePlan({ venues, groups, preselected, run, onCreated, busy }: {
     <label>Tên kèo <input className="field" name="title" placeholder="Ví dụ: Mì cay cuối tuần" maxLength={100} required /></label>
     <div className="form-pair"><label>Ngày và giờ hẹn (giờ Việt Nam) <input className="field" name="time" type="datetime-local" required /></label>
       <label>Nhóm (tùy chọn) <select className="field" name="group"><option value="">Chọn sau</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label></div>
-    <label>Tìm quán đề xuất <span className="search-input"><Search size={19} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Tên quán hoặc món" type="search" /></span></label>
+    <label>Tìm quán đề xuất <span className="search-input"><Search size={19} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Tên quán, món hoặc khu vực" type="search" /></span></label>
     {chosen.length > 0 && <div className="choice-chips">{chosen.map((id) => <button className="filter-chip" type="button" aria-pressed key={id} onClick={() => setChosen(chosen.filter((item) => item !== id))}>{venues.find((venue) => venue.id === id)?.name} ×</button>)}</div>}
     <div className="plan-picker" role="group" aria-label="Chọn từ 2 đến 5 quán">
       {shown.length ? shown.slice(0, filter ? 30 : 20).map((venue) => <label key={venue.id}>
@@ -103,7 +128,7 @@ export function PlansView({ plans, groups, venues, viewer, tab, setTab, preselec
 }) {
   return (
     <section className="inner-view">
-      <Intro tag="Hẹn ăn" title="Lên lịch đi ăn và chọn quán"><p>Chọn vài quán cho lịch hẹn, xem giờ mở rồi chốt quán. Lịch hẹn và nhóm được lưu trên trình duyệt này.</p>
+      <Intro tag="Hẹn ăn" title="Lên lịch đi ăn và chọn quán"><p>Chọn vài quán cho lịch hẹn, xem giờ mở rồi chốt quán. Sao chép link kèo để bạn bè xem lịch hẹn, quán đề xuất và quán đã chốt.</p>
         <button type="button" className="text-link" onClick={onMembership}>So sánh Free và Plus</button>
       </Intro>
       <div className="segmented" role="group" aria-label="Hẹn ăn">

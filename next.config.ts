@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  outputFileTracingIncludes: { "/api/app": ["./public/images/**/*"] },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

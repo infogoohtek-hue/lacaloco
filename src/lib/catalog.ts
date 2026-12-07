@@ -1,4 +1,7 @@
+import type { VenueAvatarId } from "./venue-avatars";
+
 export const catalogDate = "01/12/2026";
+export const defaultArea = "Bình Thạnh";
 export const referenceLocation = "Thạnh Mỹ Tây, Bình Thạnh";
 
 export type Venue = {
@@ -6,6 +9,9 @@ export type Venue = {
   name: string;
   kind: string;
   address: string;
+  area?: string;
+  image?: string;
+  avatar?: VenueAvatarId;
   distance: number | null;
   price: string;
   rating: number | null;

@@ -2,10 +2,12 @@
 
 import { CalendarDays, Crown, Ellipsis, Heart, HelpCircle, ListChecks, LogOut, MapPin, Search, ShieldCheck, Sparkles, Star, UserRound, Utensils, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { leaveGoogle } from "@/app/auth-actions";
+import { leaveAccount } from "@/app/auth-actions";
 import { Button } from "@/components/ui/button";
 import { freeSearchLimit, plusCost, plusDays, type AccountIdentity, type AppData, type SessionInfo, type SubmissionKind } from "@/lib/app-model";
-import { localApp } from "@/lib/local-app";
+import { appRequest } from "@/lib/app-client";
+import { migrateBrowserData } from "@/lib/browser-migration";
+import { AdminVenues } from "./admin-venues";
 import { Brand, displayDay, Empty, Intro, Modal, type RunAction, VenueList } from "./common";
 import { Explore } from "./explore";
 import { Landing } from "./landing";
@@ -14,7 +16,7 @@ import { QuizView } from "./quiz-view";
 import { ModerationView, SubmissionView } from "./submission-view";
 import { VenueView } from "./venue-view";
 
-type Page = "explore" | "quiz" | "saved" | "plans" | "submission" | "profile" | "moderation";
+type Page = "explore" | "quiz" | "saved" | "plans" | "submission" | "profile" | "moderation" | "venues-admin";
 type ModalName = "menu" | "plus" | "help" | "location" | null;
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -28,6 +30,12 @@ const nav = [
 
 const guestAccount: AccountIdentity = { id: "guest", name: "Khách la cà", guest: true };
 const guestSession = "lacalo.guest";
+
+async function loadProfile(identity: AccountIdentity, signal?: AbortSignal) {
+  const data = await appRequest(identity.guest ? { type: "guest" } : undefined, signal);
+  if (signal?.aborted) return data;
+  return migrateBrowserData(data, identity.id).catch(() => data);
+}
 
 export function FoodApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -46,14 +54,14 @@ export function FoodApp() {
       setSession(session);
       const identity = session.account ?? (session.guestEnabled && sessionStorage.getItem(guestSession) ? guestAccount : null);
       if (identity) {
-        const data = await localApp(identity);
+        const data = await loadProfile(identity, controller.signal);
         if (!controller.signal.aborted) setActive({ identity, data });
       } else if (new URLSearchParams(location.search).has("error")) {
         setError("Không thể hoàn tất đăng nhập Google. Bạn hãy thử lại.");
       }
     }
     void load().catch((error: unknown) => {
-      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Không mở được dữ liệu trong trình duyệt.");
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Không mở được dữ liệu ứng dụng.");
     });
     return () => controller.abort();
   }, [loadAttempt]);
@@ -61,7 +69,7 @@ export function FoodApp() {
   async function enterGuest() {
     setOpeningGuest(true);
     try {
-      const data = await localApp(guestAccount);
+      const data = await loadProfile(guestAccount);
       sessionStorage.setItem(guestSession, "true");
       setError("");
       setActive({ identity: guestAccount, data });
@@ -77,8 +85,8 @@ export function FoodApp() {
       retry={() => { setError(""); setLoadAttempt((count) => count + 1); }} />;
   }
 
-  return <FoodWorkspace key={active.identity.id} identity={active.identity} initialData={active.data} onSignOut={async () => {
-    if (!active.identity.guest) await leaveGoogle();
+  return <FoodWorkspace key={active.identity.id} initialData={active.data} onSignOut={async () => {
+    if (!active.identity.guest) await leaveAccount();
     sessionStorage.removeItem(guestSession);
     window.history.replaceState(null, "", "/");
     setActive(null);
@@ -86,8 +94,8 @@ export function FoodApp() {
   }} />;
 }
 
-function FoodWorkspace({ identity, initialData, onSignOut }: {
-  identity: AccountIdentity; initialData: AppData; onSignOut: () => Promise<void>;
+function FoodWorkspace({ initialData, onSignOut }: {
+  initialData: AppData; onSignOut: () => Promise<void>;
 }) {
   const [data, setData] = useState(initialData);
   const [page, setPage] = useState<Page>(initialData.viewer.answers ? "explore" : "quiz");
@@ -120,7 +128,7 @@ function FoodWorkspace({ identity, initialData, onSignOut }: {
     busyRef.current = true;
     setBusy(true);
     try {
-      setData(await localApp(identity, action));
+      setData(await appRequest(action));
       if (message) setNotice({ text: message, error: false });
       return true;
     } catch (error) {
@@ -222,7 +230,7 @@ function FoodWorkspace({ identity, initialData, onSignOut }: {
         {page === "submission" && <SubmissionView key={`${form.kind}-${form.venue}`} kind={form.kind} selected={form.venue} venues={data.venues}
           submissions={data.submissions} run={run} busy={busy} onBack={() => { navigate("explore"); if (form.venue) openVenue(form.venue); }} />}
         {page === "profile" && <section className="inner-view" hidden={Boolean(venue)}>
-          <Intro title={viewer.name} tag="Cá nhân"><p>{viewer.email || "Tài khoản khách trên trình duyệt này"} · {viewer.plus ? "Plus" : "Free"}</p></Intro>
+          <Intro title={viewer.name} tag="Cá nhân"><p>{viewer.email || "Tài khoản khách"} · {viewer.plus ? "Plus" : "Free"}</p></Intro>
           <form className="panel compact-form profile-form" onSubmit={(event) => {
             event.preventDefault();
             void run({ type: "profile", name: String(new FormData(event.currentTarget).get("name")) }, "Đã lưu tên hiển thị.");
@@ -232,13 +240,14 @@ function FoodWorkspace({ identity, initialData, onSignOut }: {
               <input id="profile-name" name="name" className="field" defaultValue={viewer.name} maxLength={80} required />
               <Button type="submit" className="brand-button" disabled={busy}>Lưu tên</Button>
             </div>
-            <p className="muted small">Hồ sơ và dữ liệu của bạn được lưu trên trình duyệt này.</p>
+            <p className="muted small">Hồ sơ và quán đã lưu được lưu trong tài khoản của bạn.</p>
           </form>
           <div className="panel profile-summary"><div><span>Điểm đóng góp</span><strong>{viewer.points}</strong></div><div><span>Quán đã lưu</span><strong>{saved.length}</strong></div>
             <div><span>Đã được duyệt</span><strong>{data.submissions.filter((item) => item.status === "approved").length}</strong></div></div>
           <section className="results"><h2 className="display-title">Quán đang theo dõi</h2>{followed.length ? <VenueList venues={followed} {...cards} /> : <p className="muted">Chưa theo dõi quán nào. Thành viên Plus có thể theo dõi từ trang chi tiết quán.</p>}</section>
         </section>}
-        {page === "moderation" && <ModerationView items={data.moderation} run={run} onBack={() => navigate("explore")} />}
+        {page === "venues-admin" && viewer.admin && <AdminVenues venues={data.venues} run={run} busy={busy} onBack={() => navigate("explore")} />}
+        {page === "moderation" && viewer.admin && <ModerationView items={data.moderation} run={run} onBack={() => navigate("explore")} />}
         {venue && <VenueView venue={venue} viewer={viewer} community={data.community} clock={clock} onBack={() => { setDetail(null); window.scrollTo(0, 0); }}
           onSave={() => save(venue.id)} onFollow={() => {
             if (!viewer.plus) { plus(); return; }
@@ -262,7 +271,10 @@ function FoodWorkspace({ identity, initialData, onSignOut }: {
           <button onClick={() => openForm("status")}><ListChecks size={20} /><span><strong>Xác nhận thông tin</strong><small>Giờ mở và tình trạng quán</small></span></button>
           <button onClick={() => { navigate("plans"); setPlanTab("groups"); }}><CalendarDays size={20} /><span><strong>Nhóm &amp; bạn bè</strong><small>Lưu tên nhóm cho các lịch hẹn</small></span></button>
           <button onClick={plus}><Crown size={20} /><span><strong>Gói thành viên</strong><small>So sánh Free và Plus</small></span></button>
-          <button onClick={() => navigate("moderation")}><ShieldCheck size={20} /><span><strong>Duyệt đóng góp (demo)</strong><small>{data.moderation.length} nội dung cục bộ chờ duyệt</small></span></button>
+          {viewer.admin && <>
+            <button onClick={() => navigate("venues-admin")}><MapPin size={20} /><span><strong>Quản lý quán ăn</strong><small>Thêm hoặc sửa quán ở TP.HCM</small></span></button>
+            <button onClick={() => navigate("moderation")}><ShieldCheck size={20} /><span><strong>Duyệt đóng góp</strong><small>{data.moderation.length} nội dung chờ duyệt</small></span></button>
+          </>}
           <button onClick={() => setModal("help")}><HelpCircle size={20} /><span><strong>Cách dùng app</strong><small>Hướng dẫn nhanh</small></span></button>
         </div>
         <Button className="soft-button" disabled={busy} onClick={signOut}><LogOut size={16} /> Đăng xuất</Button>
@@ -279,7 +291,7 @@ function FoodWorkspace({ identity, initialData, onSignOut }: {
         </div>
       </Modal>}
       {modal === "help" && <Modal title="Cách dùng app" onClose={() => setModal(null)}>
-        <ol className="help-list"><li>Làm quiz để lưu gu ăn uống và nhận gợi ý quán.</li><li>Tìm hoặc lọc quán, đọc nguồn thông tin rồi lưu quán muốn thử.</li><li>Lưu đóng góp và thử duyệt để tích điểm đổi Plus.</li><li>Lập kèo với Plus và chọn quán cho lịch hẹn trên trình duyệt.</li></ol>
+        <ol className="help-list"><li>Làm quiz để lưu gu ăn uống và nhận gợi ý quán.</li><li>Tìm hoặc lọc quán, đọc nguồn thông tin rồi lưu quán muốn thử.</li><li>Gửi đóng góp để quản trị viên duyệt và tích điểm đổi Plus.</li><li>Lập kèo với Plus rồi gửi đường link cho bạn bè.</li></ol>
       </Modal>}
       {modal === "location" && <Modal title="Vị trí của bạn" onClose={() => setModal(null)}>
         <p className="muted">Khoảng cách trong danh sách được đo từ điểm tham chiếu Thạnh Mỹ Tây. Bạn có thể xem vị trí hiện tại riêng trên Google Maps.</p>

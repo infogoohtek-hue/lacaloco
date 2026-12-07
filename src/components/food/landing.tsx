@@ -32,7 +32,7 @@ export function Landing({ data, error, busy, onGuest, retry }: {
     <main className="landing rays">
       <div className="landing-wrap">
         <div className="landing-brand">
-          <p className="location-chip"><MapPin size={16} /> Thạnh Mỹ Tây, Bình Thạnh</p>
+          <p className="location-chip"><MapPin size={16} /> Thành phố Hồ Chí Minh</p>
           <h1><Brand /></h1>
           <p className="landing-lede">Tìm quán ăn, quán nước hợp gu. Biết quán có đáng ghé, <strong>trước khi đi.</strong></p>
         </div>

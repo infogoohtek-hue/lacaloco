@@ -2,7 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { googleEnabled, signIn, signOut } from "@/auth";
+import { adminEnabled, adminProvider, authEnabled, googleEnabled, signIn, signOut } from "@/auth";
 
 export async function startGoogle() {
   if (!googleEnabled) redirect("/?error=GoogleUnavailable");
@@ -14,6 +14,26 @@ export async function startGoogle() {
   }
 }
 
-export async function leaveGoogle() {
-  if (googleEnabled) await signOut({ redirect: false, redirectTo: "/" });
+export async function signInAdmin(_previous: string, form: FormData): Promise<string> {
+  if (!adminEnabled) return "Chưa cấu hình tài khoản quản trị.";
+  try {
+    await signIn(adminProvider, {
+      username: form.get("username"),
+      password: form.get("password"),
+      redirectTo: "/admin",
+    });
+  } catch (error) {
+    if (!(error instanceof AuthError)) throw error;
+    return error.type === "CredentialsSignin" ? "Tên đăng nhập hoặc mật khẩu không đúng." : "Không thể đăng nhập. Vui lòng thử lại.";
+  }
+  return "";
+}
+
+export async function leaveAccount() {
+  if (authEnabled) await signOut({ redirect: false, redirectTo: "/" });
+}
+
+export async function leaveAdmin() {
+  if (authEnabled) await signOut({ redirect: false, redirectTo: "/admin" });
+  redirect("/admin");
 }

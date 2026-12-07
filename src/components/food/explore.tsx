@@ -26,7 +26,7 @@ function queryMatches(venue: Venue, query: string) {
   } catch {
     // Plain text searches match each word across the title, cuisine and address.
   }
-  const haystack = normalize(`${venue.name} ${venue.kind} ${venue.address}`);
+  const haystack = normalize(`${venue.name} ${venue.kind} ${venue.address} ${venue.area ?? ""}`);
   return normalize(terms).split(/[\s,]+/).every((word) => haystack.includes(word));
 }
 
@@ -47,14 +47,18 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortBy>("taste");
   const [radius, setRadius] = useState<number | null>(null);
+  const [area, setArea] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const [meal, setMeal] = useState<Meal>("");
   const [limit, setLimit] = useState(18);
   const remaining = Math.max(0, freeSearchLimit - viewer.searches);
 
+  const areas = [...new Map(venues.flatMap(({ area }) => area ? [[normalize(area), area] as const] : [])).entries()]
+    .sort((first, second) => first[1].localeCompare(second[1], "vi"));
   const ranked = useMemo(() => [...venues].sort((a, b) => quizScore(b, viewer.answers ?? []) - quizScore(a, viewer.answers ?? [])), [venues, viewer.answers]);
   const filtered = useMemo(() => {
     const results = ranked.filter((venue) => {
+      if (area && normalize(venue.area ?? "") !== area) return false;
       if (query && !queryMatches(venue, query)) return false;
       if (radius !== null && (venue.distance === null || venue.distance > radius)) return false;
       if (openOnly && !likelyOpen(venue, clock)) return false;
@@ -77,7 +81,7 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
       }
       return 0;
     });
-  }, [ranked, query, radius, openOnly, clock, meal, sort]);
+  }, [ranked, query, area, radius, openOnly, clock, meal, sort]);
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -132,12 +136,18 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
         <div className="filter-top">
           <label className="sort-label" htmlFor="sort">Sắp xếp</label>
           <div className="select-wrap"><select id="sort" className="field" value={sort} onChange={(event) => { setSort(event.target.value as SortBy); setLimit(18); }}>
-            <option value="taste">Gợi ý cho bạn</option><option value="nearby">Gần bạn nhất</option>
+            <option value="taste">Gợi ý cho bạn</option><option value="nearby">Gần điểm tham chiếu nhất</option>
             <option value="price-down">Giá từ cao đến thấp</option><option value="price-up">Giá từ thấp đến cao</option>
             <option value="rating">Điểm Google Maps</option><option value="confidence">Độ uy tín</option>
           </select><ChevronDown size={17} aria-hidden="true" /></div>
           <button className="filter-chip" aria-pressed={openOnly} onClick={() => { setOpenOnly(!openOnly); setLimit(18); }}>Đang mở</button>
         </div>
+        <label className="area-filter">Khu vực
+          <select className="field" value={area} onChange={(event) => { setArea(event.target.value); setLimit(18); }}>
+            <option value="">Toàn TP.HCM</option>
+            {areas.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
         <div className="location-line"><span><MapPin size={17} /> Điểm tham chiếu: {referenceLocation}</span><button className="text-link" onClick={onLocation}>Dùng vị trí thật</button></div>
         <div className="filter-row" role="group" aria-label="Khoảng cách tối đa">
           <span>Trong vòng</span>
@@ -161,12 +171,12 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
 
       <section className="results">
         <div className="section-bar">
-          <h2 className="display-title">{query ? `${filtered.length} kết quả` : `${filtered.length} quán gần bạn`}</h2>
+          <h2 className="display-title">{query ? `${filtered.length} kết quả` : `${filtered.length} quán`}</h2>
           <Button className="soft-button" variant="outline" onClick={onContribute}><Plus size={17} /> Thêm quán chưa có</Button>
         </div>
         {query && <p className="search-result-label">Tìm “{query}” <button className="text-link" onClick={() => { setEntry(""); setQuery(""); }}>Xóa tìm kiếm</button></p>}
         {filtered.length ? <VenueList venues={filtered.slice(0, limit)} {...cards} /> : <Empty title="Không tìm thấy quán phù hợp" icon={<Search size={28} />}>
-          <p>Thử tên món khác hoặc nới bộ lọc.</p><Button className="soft-button" onClick={() => { setQuery(""); setEntry(""); setRadius(null); setMeal(""); setOpenOnly(false); }}>Đặt lại bộ lọc</Button>
+          <p>Thử tên món khác hoặc nới bộ lọc.</p><Button className="soft-button" onClick={() => { setQuery(""); setEntry(""); setRadius(null); setArea(""); setMeal(""); setOpenOnly(false); }}>Đặt lại bộ lọc</Button>
         </Empty>}
         {filtered.length > limit && <div className="load-more"><Button className="soft-button" variant="outline" onClick={() => setLimit(limit + 18)}>Xem thêm quán</Button></div>}
       </section>

@@ -1,6 +1,6 @@
 # La Cà Lô Cồ
 
-Ứng dụng khám phá quán ăn và quán nước ở Thạnh Mỹ Tây, Bình Thạnh. Giao diện và dữ liệu khởi đầu được dựng lại từ [artifact La Cà Lô Cồ bản 13](https://claude.ai/artifact/QKvWZMLMF7wENgHYb5vfjZ).
+Ứng dụng khám phá quán ăn và quán nước tại TP.HCM. Danh mục ban đầu tập trung ở Thạnh Mỹ Tây, Bình Thạnh. Giao diện và dữ liệu khởi đầu được dựng lại từ [artifact La Cà Lô Cồ bản 13](https://claude.ai/artifact/QKvWZMLMF7wENgHYb5vfjZ).
 
 ## Chạy dự án
 
@@ -29,18 +29,23 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 [Tài liệu tạo OAuth Client của Google](https://developers.google.com/workspace/guides/create-credentials) · [Google provider của Auth.js](https://authjs.dev/getting-started/providers/google)
 
-## Dữ liệu trên trình duyệt
+## Tài khoản quản trị
 
-- IndexedDB `lacalo` lưu hồ sơ, tên hiển thị, quiz, quán đã lưu, đóng góp, ảnh, điểm, nhóm và lịch hẹn theo ID tài khoản Google. Hồ sơ khách có vùng lưu riêng. Khi đăng nhập lại trên cùng trình duyệt và địa chỉ web, hồ sơ cũ được mở lại.
-- Phiên Google vẫn do Auth.js xác thực phía máy chủ. Biến OAuth được đặt trong môi trường máy chủ. IndexedDB chỉ chứa hồ sơ hiển thị và dữ liệu sử dụng ứng dụng.
-- Mỗi trình duyệt, thiết bị và tên miền có dữ liệu riêng. Xóa dữ liệu trang web hoặc đóng phiên ẩn danh có thể xóa dữ liệu IndexedDB. Các lịch hẹn và chức năng duyệt đóng góp chạy trong tài khoản đang mở.
-- Dữ liệu 72 quán và khoảng cách tham chiếu đến từ artifact. Giờ, giá và điểm Google Maps là thông tin tham khảo. Nếu từng chạy bản SQLite, file cũ vẫn nằm trên máy và cần được xuất riêng nếu muốn giữ lại các bản ghi.
+Để đăng nhập tại [localhost:3000/admin](http://localhost:3000/admin), đặt `ADMIN_USERNAME=admin` và điền `ADMIN_PASSWORD` trong `.env.local`. Có thể tạo mật khẩu bằng `node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'))"`. Tài khoản cũng cần `AUTH_SECRET` như hướng dẫn ở trên. Khởi động lại ứng dụng sau khi đổi biến môi trường.
+
+## MongoDB và danh mục TP.HCM
+
+- Đặt `MONGODB_URI` trong `.env.local` khi chạy local hoặc trong Vercel Environment Variables khi triển khai. Có thể đặt `MONGODB_DB` để chọn cơ sở dữ liệu, mặc định là `lacalo`. Giữ chuỗi kết nối ở máy chủ.
+- Trang `/admin` hiển thị danh sách quán cùng quận hoặc khu vực. Khi thêm hoặc sửa quán, quản trị viên có thể chọn một trong các icon có sẵn hoặc để ứng dụng tự chọn theo loại món. Nếu cấp quyền qua Google, đặt `ADMIN_EMAILS` thành danh sách email phân cách bằng dấu phẩy.
+- 72 quán tham chiếu tiếp tục được đọc từ danh mục gốc. Quán mới, chỉnh sửa và đóng góp được duyệt sẽ xuất hiện trong danh mục chung. Khoảng cách tham chiếu chỉ có ở các bản ghi đã có số liệu.
+- Ở mục **Hẹn → Kèo**, dùng **Sao chép link kèo** để gửi đường dẫn `/keo/…`. Người có link xem được lịch, quán đề xuất và quán đã chốt. Họ có thể mở link ngay cả khi chưa đăng nhập.
+- Trên trình duyệt đã tạo dữ liệu cũ, lần đăng nhập đầu sẽ thử nhập tên hiển thị, quiz, quán đã lưu, theo dõi, nhóm và lịch hẹn từ IndexedDB. Chỉ nhập quán còn có trong danh mục. Điểm, Plus, bài đóng góp và ảnh cũ vẫn nằm ở bản lưu trình duyệt. Ứng dụng chỉ ghi dữ liệu mới vào MongoDB.
 
 ## Triển khai Vercel
 
-1. Import repository vào Vercel rồi chọn framework **Next.js**. Ứng dụng dùng IndexedDB phía trình duyệt nên không cần thêm dịch vụ lưu trữ.
-2. Trong **Settings → Environment Variables**, khai báo `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` và `AUTH_URL`. Đặt `AUTH_URL` thành địa chỉ HTTPS ổn định của bản triển khai, chẳng hạn `https://lacaloco.vercel.app`.
-3. Trong Google Cloud, thêm URI `https://lacaloco.vercel.app/api/auth/callback/google` với tên miền bạn thực sự dùng. Sau khi lưu cài đặt, deploy lại và thử đăng nhập từ tên miền đó.
+1. Import repository và chọn framework **Next.js**.
+2. Khai báo `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_URL`, `MONGODB_URI` và `MONGODB_DB` trong Environment Variables. Để bật tài khoản tại `/admin`, thêm `ADMIN_USERNAME` và `ADMIN_PASSWORD`. Thêm `ADMIN_EMAILS` nếu cần cấp quyền qua email Google.
+3. Đặt `AUTH_URL` thành địa chỉ HTTPS của bản triển khai. Trong Google Cloud, thêm địa chỉ tương ứng kết thúc bằng `/api/auth/callback/google`.
 
 ## Cấu trúc
 
@@ -49,7 +54,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 | `src/app/` | Route, layout và CSS toàn cục |
 | `src/components/food/` | Các màn hình La Cà Lô Cồ |
 | `src/components/ui/` | Component shadcn/ui |
-| `src/lib/` | Danh mục, gợi ý quán và lưu dữ liệu IndexedDB |
+| `src/lib/` | Danh mục, gợi ý quán và lưu dữ liệu MongoDB |
 | `public/` | Tệp tĩnh |
 | `components.json` | Cấu hình shadcn/ui |
 

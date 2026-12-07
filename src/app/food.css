@@ -458,6 +458,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .form-card .field, .compact-form .field { background: var(--navy); font-weight: 400; }
 .form-card textarea { resize: vertical; }
 .form-card .brand-button { justify-self: start; }
+.form-card.admin-login { width: min(100%, 27rem); margin: clamp(1rem, 8vh, 5rem) auto 0; }
+.admin-login h1 { font-size: 1.35rem; font-weight: 700; margin-bottom: 1rem; }
+.admin-login > .text-link { display: inline-block; margin-top: 1rem; }
 .form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.73rem; }
 .compact-form .form-pair { grid-template-columns: minmax(0, 1fr) auto; }
 .choice-field legend { margin-bottom: 0.4rem; font-weight: 600; }
@@ -576,4 +579,62 @@ input[type="checkbox"] { accent-color: var(--orange); }
   .option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-row > span { min-width: auto; }
   .search-form > button { min-width: 3.35rem; }
+}
+
+.venue-art { position: relative; overflow: hidden; }
+.venue-art img { object-fit: cover; }
+.detail-symbol img { width: min(100%, 22.5rem); aspect-ratio: 16 / 9; object-fit: cover; border-radius: .75rem; }
+.area-filter { display: grid; gap: .4rem; max-width: 20rem; }
+.plan-sharing { display: grid; gap: .4rem; margin-top: .75rem; }
+.shared-plan .panel { display: grid; gap: .45rem; }
+.shared-home { display: inline-block; margin-top: 1rem; }
+.admin-venues { width: 100%; }
+.admin-venues > .panel { margin-top: .85rem; }
+.admin-venue-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.admin-venue-editor { max-width: none; }
+.admin-venue-editor h2, .admin-venue-list h2 { font-size: 1.1rem; font-weight: 700; }
+.admin-venue-editor .action-row { margin-top: 0; }
+.venue-avatar-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .65rem; }
+.form-card .venue-avatar-options label {
+  place-items: center;
+  padding: .6rem .35rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  cursor: pointer;
+  font-size: .78rem;
+}
+.venue-avatar-options label > span:last-child { display: flex; align-items: center; gap: .33rem; }
+.venue-avatar-options label:has(:checked) { border-color: var(--mint); background: var(--navy); }
+.venue-avatar-options label:focus-within { outline: 2px solid var(--mint); outline-offset: 2px; }
+.venue-avatar-options label > .venue-art { width: 3.1rem; height: 3.3rem; }
+.admin-venue-list h2 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+.admin-venue-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .86rem; }
+.admin-venue-table th, .admin-venue-table td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.admin-venue-table thead th { color: var(--muted-text); font-weight: 600; }
+.admin-venue-table th:first-child { padding-inline-start: 0; }
+.admin-venue-table td:last-child { padding-inline-end: 0; text-align: right; }
+.admin-venue-table tbody tr:last-child > * { border-bottom: 0; }
+.admin-venue-name { display: flex; gap: .6rem; align-items: center; font-weight: 700; }
+.admin-venue-name small { display: block; color: var(--muted-text); font-size: .74rem; font-weight: 400; }
+.admin-venue-name .venue-art { flex: none; width: 2.25rem; height: 2.5rem; border-radius: .45rem; }
+.admin-venue-actions { display: flex; justify-content: flex-end; gap: .4rem; }
+.admin-venue-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted-text);
+  font-size: .82rem;
+}
+@media (max-width: 34rem) {
+  .admin-venue-toolbar { grid-template-columns: 1fr; justify-items: start; }
+  .admin-venue-toolbar label { width: 100%; }
+  .admin-venue-table { font-size: .78rem; }
+  .admin-venue-table th, .admin-venue-table td { padding-inline: .28rem; }
+  .admin-venue-name { gap: .36rem; }
+  .admin-venue-name small { font-size: .68rem; }
+  .admin-venue-actions { flex-direction: column; align-items: flex-end; }
 }

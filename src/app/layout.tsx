@@ -7,9 +7,24 @@ import "@fontsource/be-vietnam-pro/700.css";
 import "./globals.css";
 import "./food.css";
 
+const title = "La Cà Lô Cồ";
+const description = "Tìm quán ăn, quán nước hợp gu và rủ bạn bè đi ăn tại TP.HCM.";
+const deploymentHost = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+const siteUrl = process.env.AUTH_URL || (deploymentHost ? `https://${deploymentHost}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "La Cà Lô Cồ",
-  description: "Tìm quán ăn, quán nước hợp gu và rủ bạn bè đi ăn ở Thạnh Mỹ Tây, Bình Thạnh.",
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    url: "/",
+    siteName: title,
+    title,
+    description,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

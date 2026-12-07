@@ -60,10 +60,10 @@ export function SubmissionView({ kind, selected, venues, submissions, run, busy,
       const photo = image ? await jpeg(image) : null;
       if (photo && photo.length > 700_000) throw new Error("Ảnh sau khi nén vẫn quá lớn. Hãy chọn ảnh nhỏ hơn.");
       const success = await run({
-        type: "submit", kind, venue, title, address: value("address"), category, price,
+        type: "submit", kind, venue, title, address: value("address"), area: value("area"), category, price,
         detail: value("detail"), opens: value("opens"), closes: value("closes"), source: value("source"),
         rating: review ? Number(value("rating")) : null, image: photo,
-      }, "Đã lưu. Bạn có thể thử duyệt trong mục Thêm.");
+      }, "Đã gửi cho quản trị viên duyệt.");
       if (success) {
         form.reset();
         setImage(null);
@@ -81,13 +81,14 @@ export function SubmissionView({ kind, selected, venues, submissions, run, busy,
     <section className="inner-view">
       <Back onClick={onBack} />
       <Intro tag={create ? "Đóng góp quán" : "Ghi chú của bạn"} title={create ? "Thêm quán chưa có trên app" : labels[kind]}>
-        <p>{create ? "Lưu quán mới rồi thử duyệt để thêm vào danh mục cá nhân và nhận 20 điểm." : review ? "Kể lại trải nghiệm ở quán. Review được duyệt sẽ hiện trong danh mục cá nhân." : "Lưu nội dung mới để cập nhật thông tin trong danh mục cá nhân."}</p>
+        <p>{create ? "Gửi thông tin để quản trị viên duyệt và thêm quán vào danh mục chung." : review ? "Kể lại trải nghiệm ở quán. Review sẽ hiển thị sau khi được duyệt." : "Gửi thông tin mới để cập nhật danh mục chung."}</p>
       </Intro>
       <form className="panel form-card" onSubmit={submit}>
         <fieldset disabled={busy || processing}>
           {create ? <>
             <label>Tên quán <input className="field" name="title" maxLength={140} placeholder="Tên trên bảng hiệu hoặc Google Maps" required /></label>
             <label>Địa chỉ <input className="field" name="address" maxLength={240} placeholder="Số nhà, đường, phường" required /></label>
+            <label>Khu vực tại TP.HCM <input className="field" name="area" maxLength={100} placeholder="Ví dụ: Bình Thạnh, Thủ Đức" required /></label>
             <fieldset className="choice-field"><legend>Quán bán món gì?</legend><div className="choice-chips">
               {foods.map((food) => <button type="button" key={food} className="filter-chip" aria-pressed={categories.includes(food)} onClick={() => setCategories(categories.includes(food) ? categories.filter((item) => item !== food) : [...categories, food])}>{food}</button>)}
             </div></fieldset>

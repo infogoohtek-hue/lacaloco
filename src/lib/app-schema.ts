@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { quizQuestions } from "./quiz";
+import { venueAvatarIds } from "./venue-avatars";
 
 const short = (max: number) => z.string().trim().min(1).max(max);
 const optional = (max: number) => z.string().trim().max(max).default("");
@@ -36,10 +37,19 @@ export const actions = z.discriminatedUnion("type", [
   z.object({ type: z.literal("vote"), plan: id, venue: id }),
   z.object({ type: z.literal("closePlan"), plan: id }),
   z.object({ type: z.literal("moderate"), id, decision: z.enum(["approved", "rejected"]) }),
+  z.object({ type: z.literal("deleteVenue"), id }),
+  z.object({
+    type: z.literal("saveVenue"), id: id.nullable(), name: short(140), kind: short(160),
+    address: short(240), area: short(100), price: optional(80), hours: optional(120),
+    opens: time, closes: time, phone: optional(32), source, image: z.string().max(500).nullable(),
+    avatar: z.enum(venueAvatarIds).nullable().optional(),
+  }).refine(({ opens, closes }) => !opens || (closes && opens !== closes),
+    "Hãy kiểm tra lại giờ mở và giờ đóng."),
   z.object({
     type: z.literal("submit"), kind: z.enum(["venue", "review", "status", "price"]), venue: id.nullable(),
     title: short(140), detail: optional(1200), address: optional(240), category: optional(160),
     price: optional(80), opens: time, closes: time, source, rating: z.number().int().min(1).max(5).nullable().default(null),
+    area: optional(100),
     image: z.string().max(700_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).nullable().default(null),
   }).superRefine((value, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -59,3 +69,30 @@ export const actions = z.discriminatedUnion("type", [
 ]);
 
 export type AppAction = z.infer<typeof actions>;
+
+export function requiresAdmin(type: unknown) {
+  return type === "moderate" || type === "saveVenue" || type === "deleteVenue";
+}
+
+
+const oldPlan = z.object({
+  id, title: short(100),
+  time: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/).refine((value) => {
+    const timestamp = Date.parse(value + ":00+07:00");
+    return Number.isFinite(timestamp) && new Date(timestamp + 7 * 3_600_000).toISOString().slice(0, 16) === value;
+  }),
+  group: id.nullable(), closed: z.boolean(), winner: id.nullable(), voted: id.nullable(),
+  options: z.array(id).min(2).max(5).refine((items) => new Set(items).size === items.length),
+});
+
+export const browserImport = z.object({
+  type: z.literal("importBrowserData"),
+  snapshot: z.object({
+    displayName: short(80).optional(),
+    saved: z.array(id).max(1000).default([]),
+    following: z.array(id).max(1000).default([]),
+    answers: answers.nullish().transform((value) => value ?? undefined),
+    groups: z.array(z.object({ id, name: short(80) })).max(300).default([]),
+    plans: z.array(oldPlan).max(500).default([]),
+  }),
+});
