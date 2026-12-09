@@ -39,6 +39,8 @@ export type Plan = {
   options: string[];
 };
 
+export type PlanWithVotes = Plan & { voteCounts: Record<string, number> };
+
 export type AccountIdentity = {
   id: string;
   name: string;
@@ -60,6 +62,7 @@ export type Viewer = {
   plus: boolean;
   plusUntil: string | null;
   points: number;
+  searchDay: string;
   searches: number;
   saved: string[];
   following: string[];
@@ -73,7 +76,7 @@ export type AppData = {
   moderation: Submission[];
   community: Submission[];
   groups: Group[];
-  plans: Plan[];
+  plans: PlanWithVotes[];
   venueImages: string[];
   legacyImported: boolean;
 };
@@ -91,6 +94,14 @@ export const submissionStatus: Record<SubmissionStatus, string> = {
   rejected: "Từ chối",
 };
 
-export const freeSearchLimit = 3;
+export const freeSearchLimit = 1;
 export const plusCost = 150;
 export const plusDays = 30;
+
+const vietnamDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+export function formatVietnamDay(date: Date) {
+  return vietnamDay.format(date);
+}

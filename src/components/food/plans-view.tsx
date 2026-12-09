@@ -1,9 +1,9 @@
 "use client";
 
-import { CalendarDays, Check, ChevronRight, Crown, Link2, Search, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Crown, Link2, RotateCw, Search, UsersRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import type { Group, Plan, Viewer } from "@/lib/app-model";
+import type { Group, PlanWithVotes, Viewer } from "@/lib/app-model";
 import { normalize, venueHours, type Venue } from "@/lib/catalog";
 import { distanceLabel, Empty, Intro, type RunAction } from "./common";
 
@@ -41,13 +41,18 @@ function SharePlan({ id }: { id: string }) {
   );
 }
 
-function PlanList({ plans, groups, byId, run, onCreate }: {
-  plans: Plan[]; groups: Group[]; byId: Map<string, Venue>; run: RunAction; onCreate: () => void;
+function PlanList({ plans, groups, byId, run, busy, onCreate, onRefresh }: {
+  plans: PlanWithVotes[]; groups: Group[]; byId: Map<string, Venue>; run: RunAction; busy: boolean;
+  onCreate: () => void; onRefresh: () => void;
 }) {
   if (!plans.length) return <Empty title="Chưa có kèo nào" icon={<CalendarDays size={28} />}>
     <p>Lập kèo để lưu lịch hẹn và chọn quán.</p><Button className="brand-button" onClick={onCreate}>Lập kèo <ChevronRight size={16} /></Button>
   </Empty>;
-  return <div className="stack">{plans.map((plan) => {
+  return <div className="stack">
+    <div className="plan-refresh"><Button type="button" className="soft-button" onClick={onRefresh} disabled={busy}>
+      <RotateCw aria-hidden="true" /> Làm mới phiếu bình chọn
+    </Button></div>
+    {plans.map((plan) => {
     const [day, time] = plan.time.split("T");
     const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(`${day}T12:00:00+07:00`));
     const winner = plan.winner ? byId.get(plan.winner) : null;
@@ -61,16 +66,18 @@ function PlanList({ plans, groups, byId, run, onCreate }: {
           {plan.options.map((id) => {
             const venue = byId.get(id);
             if (!venue) return null;
-            return <button key={id} className="vote-option" type="button" aria-pressed={plan.voted === id} disabled={plan.closed}
+            return <button key={id} className="vote-option" type="button" aria-pressed={plan.voted === id} disabled={plan.closed || busy}
               onClick={() => run({ type: "vote", plan: plan.id, venue: id }, "Đã lưu lựa chọn của bạn.")}>
               <span><strong>{venue.name}</strong><small>{venue.price || "Chưa rõ giá"} · {distanceLabel(venue.distance)}</small><small>{venueHint(venue, time)}</small></span>
-              {plan.voted === id && <Check size={18} aria-hidden="true" />}
+              <span className="plan-option-count"><span className="pill">{plan.voteCounts?.[id] ?? 0} phiếu</span>
+                {plan.voted === id && <Check size={18} aria-hidden="true" />}
+              </span>
             </button>;
           })}
         </div>
         <SharePlan id={plan.id} />
         {!plan.closed && <div className="action-row">
-          <Button className="brand-button" disabled={!plan.voted || !byId.has(plan.voted)} onClick={() => run({ type: "closePlan", plan: plan.id }, "Đã chốt quán cho lịch hẹn.")}>Chốt quán</Button>
+          <Button className="brand-button" disabled={busy || !plan.voted || !byId.has(plan.voted)} onClick={() => run({ type: "closePlan", plan: plan.id }, "Đã chốt quán cho lịch hẹn.")}>Chốt quán</Button>
         </div>}
       </article>
     );
@@ -122,13 +129,13 @@ function GroupList({ groups, viewer, run, onMembership, busy }: {
   </div>;
 }
 
-export function PlansView({ plans, groups, venues, viewer, tab, setTab, preselected, busy, run, onMembership }: {
-  plans: Plan[]; groups: Group[]; venues: Venue[]; viewer: Viewer; tab: PlanTab; setTab: (tab: PlanTab) => void;
-  preselected: string; busy: boolean; run: RunAction; onMembership: () => void;
+export function PlansView({ plans, groups, venues, viewer, tab, setTab, preselected, busy, run, onRefresh, onMembership }: {
+  plans: PlanWithVotes[]; groups: Group[]; venues: Venue[]; viewer: Viewer; tab: PlanTab; setTab: (tab: PlanTab) => void;
+  preselected: string; busy: boolean; run: RunAction; onRefresh: () => void; onMembership: () => void;
 }) {
   return (
     <section className="inner-view">
-      <Intro tag="Hẹn ăn" title="Lên lịch đi ăn và chọn quán"><p>Chọn vài quán cho lịch hẹn, xem giờ mở rồi chốt quán. Sao chép link kèo để bạn bè xem lịch hẹn, quán đề xuất và quán đã chốt.</p>
+      <Intro tag="Hẹn ăn" title="Lên lịch đi ăn và chọn quán"><p>Sao chép link kèo để bạn bè bình chọn. Xem số phiếu rồi chọn quán để chốt lịch hẹn.</p>
         <button type="button" className="text-link" onClick={onMembership}>So sánh Free và Plus</button>
       </Intro>
       <div className="segmented" role="group" aria-label="Hẹn ăn">
@@ -136,7 +143,7 @@ export function PlansView({ plans, groups, venues, viewer, tab, setTab, preselec
           <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>
         ))}
       </div>
-      {tab === "plans" && <PlanList plans={plans} groups={groups} byId={new Map(venues.map((venue) => [venue.id, venue]))} run={run} onCreate={() => setTab("create")} />}
+      {tab === "plans" && <PlanList plans={plans} groups={groups} byId={new Map(venues.map((venue) => [venue.id, venue]))} run={run} busy={busy} onRefresh={onRefresh} onCreate={() => setTab("create")} />}
       {tab === "create" && (viewer.plus ? <CreatePlan venues={venues} groups={groups} preselected={preselected} run={run} busy={busy} onCreated={() => setTab("plans")} />
         : <Empty title="Lập kèo với Plus" icon={<Crown size={28} />}><Button className="brand-button" onClick={onMembership}>Xem gói Plus</Button></Empty>)}
       {tab === "groups" && <GroupList groups={groups} viewer={viewer} run={run} onMembership={onMembership} busy={busy} />}

@@ -1,9 +1,11 @@
 import {
-  freeSearchLimit, plusCost, plusDays,
+  formatVietnamDay, freeSearchLimit, plusCost, plusDays,
   type AccountIdentity, type AppData, type Group, type Plan, type Submission,
 } from "./app-model";
 import { type AppAction } from "./app-schema";
 import { defaultArea, seedVenues, type Venue } from "./catalog";
+
+type StoredPlan = Plan & { guestVotes?: Record<string, string> };
 
 export type AccountData = {
   identity: AccountIdentity;
@@ -17,12 +19,20 @@ export type AccountData = {
   answers: string[][] | null;
   submissions: Submission[];
   groups: Group[];
-  plans: Plan[];
+  plans: StoredPlan[];
   legacyImported?: boolean;
 };
 
-const vietnamDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" });
 const hasPlus = (account: AccountData, now: Date) => Boolean(account.plusUntil && account.plusUntil > now.toISOString());
+
+export function countPlanVotes({ options, voted, guestVotes }: StoredPlan, available: ReadonlySet<string>) {
+  const counts = new Map(options.filter((id) => available.has(id)).map((id) => [id, 0]));
+  for (const id of [voted, ...Object.values(guestVotes ?? {})]) {
+    const count = id === null ? undefined : counts.get(id);
+    if (id !== null && count !== undefined) counts.set(id, count + 1);
+  }
+  return Object.fromEntries(counts);
+}
 
 export function newAccount(identity: AccountIdentity): AccountData {
   return {
@@ -58,6 +68,8 @@ export function approvedVenues(approved: Submission[], managed: Venue[]) {
 
 export function toAppData(account: AccountData, now: Date, venues: Venue[], community: Submission[],
   moderation: Submission[], admin: boolean, venueImages: string[]): AppData {
+  const searchDay = formatVietnamDay(now);
+  const available = new Set(venues.map(({ id }) => id));
   return {
     viewer: {
       name: account.displayName ?? account.identity.name,
@@ -67,7 +79,8 @@ export function toAppData(account: AccountData, now: Date, venues: Venue[], comm
       plus: hasPlus(account, now),
       plusUntil: account.plusUntil,
       points: account.points,
-      searches: account.searchDay === vietnamDate.format(now) ? account.searches : 0,
+      searchDay,
+      searches: account.searchDay === searchDay ? account.searches : 0,
       saved: account.saved,
       following: account.following,
       answers: account.answers,
@@ -79,7 +92,9 @@ export function toAppData(account: AccountData, now: Date, venues: Venue[], comm
     groups: account.groups,
     venueImages,
     legacyImported: Boolean(account.legacyImported),
-    plans: account.plans.toSorted((left, right) => Number(left.closed) - Number(right.closed) || right.time.localeCompare(left.time)),
+    plans: account.plans
+      .toSorted((left, right) => Number(left.closed) - Number(right.closed) || right.time.localeCompare(left.time))
+      .map(({ guestVotes, ...plan }) => ({ ...plan, voteCounts: countPlanVotes({ ...plan, guestVotes }, available) })),
   };
 }
 
@@ -108,7 +123,7 @@ export function updateAccount(account: AccountData, action: Exclude<AppAction, {
       return;
     case "search": {
       if (hasPlus(account, now)) return;
-      const today = vietnamDate.format(now);
+      const today = formatVietnamDay(now);
       const count = account.searchDay === today ? account.searches : 0;
       if (count >= freeSearchLimit) throw new AppInputError("Bạn đã hết lượt tìm hôm nay.");
       account.searchDay = today;

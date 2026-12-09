@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { MongoClient, MongoServerError } from "mongodb";
-import { AppInputError, approvedVenues, newAccount, toAppData, updateAccount, type AccountData } from "./account-data";
+import { AppInputError, approvedVenues, countPlanVotes, newAccount, toAppData, updateAccount, type AccountData } from "./account-data";
 import type { AccountIdentity, Plan, Submission } from "./app-model";
 import { requiresAdmin, type AppAction } from "./app-schema";
 import type { Venue } from "./catalog";
+import type { PlanVoter } from "./plan-voter";
 import { venueImages } from "./venue-images";
 
 type AccountDocument = { _id: string; revision: number; data: AccountData };
@@ -188,10 +189,10 @@ export async function getAppData(identity: AccountIdentity, admin: boolean, acti
     admin ? await venueImages() : []);
 }
 
-export async function getSharedPlan(id: string) {
+export async function getSharedPlan(id: string, voter: PlanVoter) {
   const { accounts } = await collections();
-  const account = await accounts.findOne({ "data.plans.id": id }, { projection: { "data.plans.$": 1 } });
-  const plan = account?.data.plans[0];
+  const owner = await accounts.findOne({ "data.plans.id": id }, { projection: { "data.plans.$": 1 } });
+  const plan = owner?.data.plans[0];
   if (!plan) return null;
 
   const { venues } = await catalog(false);
@@ -200,7 +201,32 @@ export async function getSharedPlan(id: string) {
   const summary: Pick<Plan, "title" | "time" | "closed" | "winner"> = {
     title: plan.title, time: plan.time, closed: plan.closed, winner: plan.winner,
   };
-  return { plan: summary, options };
+  const browserVote = voter.browserId ? plan.guestVotes?.[voter.browserId] : undefined;
+  const voted = owner._id === voter.accountId ? plan.voted : browserVote ?? null;
+  return { plan: summary, options, voteCounts: countPlanVotes(plan, new Set(options.map(({ id }) => id))), voted };
+}
+
+export async function saveSharedPlanVote(id: string, venueId: string, voter: PlanVoter) {
+  const { accounts } = await collections();
+  const owner = await accounts.findOne({ "data.plans.id": id }, { projection: { "data.plans.$": 1 } });
+  const plan = owner?.data.plans[0];
+  if (!plan) throw new AppInputError("Không tìm thấy kèo này.");
+  if (plan.closed) throw new AppInputError("Kèo đã chốt và đã ngừng nhận bình chọn.");
+
+  const { venues } = await catalog(false);
+  if (!plan.options.includes(venueId) || !venues.some(({ id }) => id === venueId)) {
+    throw new AppInputError("Quán này không còn trong danh sách bình chọn.");
+  }
+
+  const isOwner = owner._id === voter.accountId;
+  if (!isOwner && !voter.browserId) throw new AppInputError("Không lưu được phiên bình chọn.");
+  const field = isOwner ? "voted" : `guestVotes.${voter.browserId}`;
+  // Bump the same revision used by the organizer's edits and close action.
+  const result = await accounts.updateOne({
+    _id: owner._id,
+    "data.plans": { $elemMatch: { id, closed: false, options: venueId } },
+  }, { $set: { [`data.plans.$.${field}`]: venueId }, $inc: { revision: 1 } });
+  if (!result.matchedCount) throw new AppInputError("Kèo vừa thay đổi. Hãy xem lại kết quả bình chọn.");
 }
 
 export async function getPhoto(id: string, identity: AccountIdentity | null, admin: boolean) {

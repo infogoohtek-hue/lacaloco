@@ -586,7 +586,20 @@ input[type="checkbox"] { accent-color: var(--orange); }
 .detail-symbol img { width: min(100%, 22.5rem); aspect-ratio: 16 / 9; object-fit: cover; border-radius: .75rem; }
 .area-filter { display: grid; gap: .4rem; max-width: 20rem; }
 .plan-sharing { display: grid; gap: .4rem; margin-top: .75rem; }
+.plan-refresh { justify-self: end; }
+.plan-option-count { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .45rem; }
+.plan-option-count .pill { white-space: nowrap; }
 .shared-plan .panel { display: grid; gap: .45rem; }
+.shared-poll { margin-top: 1rem; }
+.shared-poll-option[data-selected="true"] { border-color: var(--orange); }
+.shared-poll-venue { display: flex; align-items: center; gap: .7rem; }
+.shared-poll-venue .venue-art { flex: none; }
+.shared-poll-venue h3 { font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.shared-poll-venue p { font-size: .8rem; }
+.shared-poll-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .35rem; }
+.shared-poll-controls .text-link { display: inline-flex; align-items: center; gap: .28rem; font-size: .8rem; }
+.shared-poll-controls .pill svg { width: .9rem; height: .9rem; }
+.shared-poll-controls button { margin-inline-start: auto; }
 .shared-home { display: inline-block; margin-top: 1rem; }
 .admin-venues { width: 100%; }
 .admin-venues > .panel { margin-top: .85rem; }

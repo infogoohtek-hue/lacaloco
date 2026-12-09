@@ -38,7 +38,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 - Đặt `MONGODB_URI` trong `.env.local` khi chạy local hoặc trong Vercel Environment Variables khi triển khai. Có thể đặt `MONGODB_DB` để chọn cơ sở dữ liệu, mặc định là `lacalo`. Giữ chuỗi kết nối ở máy chủ.
 - Trang `/admin` hiển thị danh sách quán cùng quận hoặc khu vực. Khi thêm hoặc sửa quán, quản trị viên có thể chọn một trong các icon có sẵn hoặc để ứng dụng tự chọn theo loại món. Nếu cấp quyền qua Google, đặt `ADMIN_EMAILS` thành danh sách email phân cách bằng dấu phẩy.
 - 72 quán tham chiếu tiếp tục được đọc từ danh mục gốc. Quán mới, chỉnh sửa và đóng góp được duyệt sẽ xuất hiện trong danh mục chung. Khoảng cách tham chiếu chỉ có ở các bản ghi đã có số liệu.
-- Ở mục **Hẹn → Kèo**, dùng **Sao chép link kèo** để gửi đường dẫn `/keo/…`. Người có link xem được lịch, quán đề xuất và quán đã chốt. Họ có thể mở link ngay cả khi chưa đăng nhập.
+- Ở mục **Hẹn → Kèo**, dùng **Sao chép link kèo** để mời bạn bè bình chọn ngay trên đường dẫn `/keo/…`. Khách có thể chọn hoặc đổi quán trên cùng trình duyệt trước khi người lập kèo chốt. Số phiếu hiển thị trên link và trong mục **Kèo**.
+- Gói Free có 1 lượt tìm kiếm mỗi ngày theo giờ Việt Nam. Lọc và sắp xếp danh mục không tính lượt.
 - Trên trình duyệt đã tạo dữ liệu cũ, lần đăng nhập đầu sẽ thử nhập tên hiển thị, quiz, quán đã lưu, theo dõi, nhóm và lịch hẹn từ IndexedDB. Chỉ nhập quán còn có trong danh mục. Điểm, Plus, bài đóng góp và ảnh cũ vẫn nằm ở bản lưu trình duyệt. Ứng dụng chỉ ghi dữ liệu mới vào MongoDB.
 
 ## Triển khai Vercel

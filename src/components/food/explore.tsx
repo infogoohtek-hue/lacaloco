@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ChevronDown, Crown, MapPin, Plus, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { freeSearchLimit, type Viewer } from "@/lib/app-model";
+import { formatVietnamDay, freeSearchLimit, type Viewer } from "@/lib/app-model";
 import { clockMinutes, normalize, priceValue, referenceLocation, venueHours, type Venue } from "@/lib/catalog";
 import { quizScore } from "@/lib/quiz";
 import { Brand, distanceLabel, Empty, type RunAction, VenueList } from "./common";
@@ -38,8 +38,8 @@ function likelyOpen(venue: Venue, clock: string) {
   return end >= 360 ? time >= 540 && time < end : time >= 1020 || time < end;
 }
 
-export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, onContribute, onMembership, onLocation }: {
-  venues: Venue[]; viewer: Viewer; clock: string; run: RunAction;
+export function Explore({ venues, viewer, remaining, clock, run, onOpen, onSave, onQuiz, onContribute, onMembership, onLocation }: {
+  venues: Venue[]; viewer: Viewer; remaining: number; clock: string; run: RunAction;
   onOpen: (id: string) => void; onSave: (id: string) => void; onQuiz: () => void;
   onContribute: () => void; onMembership: () => void; onLocation: () => void;
 }) {
@@ -51,7 +51,6 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
   const [openOnly, setOpenOnly] = useState(false);
   const [meal, setMeal] = useState<Meal>("");
   const [limit, setLimit] = useState(18);
-  const remaining = Math.max(0, freeSearchLimit - viewer.searches);
 
   const areas = [...new Map(venues.flatMap(({ area }) => area ? [[normalize(area), area] as const] : [])).entries()]
     .sort((first, second) => first[1].localeCompare(second[1], "vi"));
@@ -90,7 +89,7 @@ export function Explore({ venues, viewer, clock, run, onOpen, onSave, onQuiz, on
       setQuery("");
       return;
     }
-    if (!viewer.plus && !remaining) {
+    if (!viewer.plus && !remaining && viewer.searchDay === formatVietnamDay(new Date())) {
       onMembership();
       return;
     }

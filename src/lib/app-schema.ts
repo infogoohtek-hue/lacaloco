@@ -5,6 +5,8 @@ import { venueAvatarIds } from "./venue-avatars";
 const short = (max: number) => z.string().trim().min(1).max(max);
 const optional = (max: number) => z.string().trim().max(max).default("");
 const id = z.string().regex(/^[a-z0-9-]{1,120}$/);
+export const sharedPlanId = z.uuidv4();
+export const sharedPlanVote = z.object({ plan: sharedPlanId, venue: id });
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).or(z.literal("")).default("");
 const source = z.string().max(500).trim().refine((value) => {
   if (!value) return true;

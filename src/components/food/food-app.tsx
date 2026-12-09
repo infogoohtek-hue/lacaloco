@@ -4,11 +4,12 @@ import { CalendarDays, Crown, Ellipsis, Heart, HelpCircle, ListChecks, LogOut, M
 import { useEffect, useRef, useState } from "react";
 import { leaveAccount } from "@/app/auth-actions";
 import { Button } from "@/components/ui/button";
-import { freeSearchLimit, plusCost, plusDays, type AccountIdentity, type AppData, type SessionInfo, type SubmissionKind } from "@/lib/app-model";
+import { formatVietnamDay, freeSearchLimit, plusCost, plusDays, type AccountIdentity, type AppData, type SessionInfo, type SubmissionKind } from "@/lib/app-model";
+import type { AppAction } from "@/lib/app-schema";
 import { appRequest } from "@/lib/app-client";
 import { migrateBrowserData } from "@/lib/browser-migration";
 import { AdminVenues } from "./admin-venues";
-import { Brand, displayDay, Empty, Intro, Modal, type RunAction, VenueList } from "./common";
+import { Brand, displayDay, Empty, Intro, Modal, VenueList } from "./common";
 import { Explore } from "./explore";
 import { Landing } from "./landing";
 import { PlansView, type PlanTab } from "./plans-view";
@@ -104,7 +105,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
   const [form, setForm] = useState<{ kind: SubmissionKind; venue: string }>({ kind: "venue", venue: "" });
   const [planTab, setPlanTab] = useState<PlanTab>("plans");
   const [planVenue, setPlanVenue] = useState("");
-  const [clock, setClock] = useState("12:00");
+  const [{ clock, today }, setTime] = useState({ clock: "12:00", today: initialData.viewer.searchDay });
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [position, setPosition] = useState("");
@@ -112,9 +113,18 @@ function FoodWorkspace({ initialData, onSignOut }: {
   const busyRef = useRef(false);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(timeFormat.format(new Date())), 30_000);
-    const initial = window.setTimeout(() => setClock(timeFormat.format(new Date())), 0);
-    return () => { window.clearInterval(timer); window.clearTimeout(initial); };
+    function updateTime() {
+      const now = new Date();
+      setTime({ clock: timeFormat.format(now), today: formatVietnamDay(now) });
+    }
+    const timer = window.setInterval(updateTime, 30_000);
+    const initial = window.setTimeout(updateTime, 0);
+    window.addEventListener("focus", updateTime);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(initial);
+      window.removeEventListener("focus", updateTime);
+    };
   }, []);
 
   useEffect(() => {
@@ -123,7 +133,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const run: RunAction = async (action, message) => {
+  const run = async (action?: AppAction, message?: string) => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(true);
@@ -160,6 +170,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
     setPage(next);
     setModal(null);
     if (next !== "plans") { setPlanVenue(""); setPlanTab("plans"); }
+    if (next === "plans") void run();
     window.scrollTo(0, 0);
   }
 
@@ -196,7 +207,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
   const venue = data.venues.find((item) => item.id === detail);
   const saved = viewer.saved.map((id) => data.venues.find((item) => item.id === id)).filter((item) => item !== undefined);
   const followed = viewer.following.map((id) => data.venues.find((item) => item.id === id)).filter((item) => item !== undefined);
-  const remaining = Math.max(0, freeSearchLimit - viewer.searches);
+  const remaining = Math.max(0, freeSearchLimit - (viewer.searchDay === today ? viewer.searches : 0));
   const save = (id: string) => {
     const checked = !viewer.saved.includes(id);
     void run({ type: "bookmark", kind: "saved", venue: id, checked }, checked ? "Đã lưu quán." : "Đã bỏ lưu quán.");
@@ -216,7 +227,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
         </div>
       </header>
       <main className="app-main" id="main-content">
-        {page === "explore" && <div hidden={Boolean(venue)}><Explore venues={data.venues} viewer={viewer} clock={clock} run={run} onOpen={openVenue} onSave={save} onQuiz={() => navigate("quiz")}
+        {page === "explore" && <div hidden={Boolean(venue)}><Explore venues={data.venues} viewer={viewer} remaining={remaining} clock={clock} run={run} onOpen={openVenue} onSave={save} onQuiz={() => navigate("quiz")}
           onContribute={() => openForm("venue")} onMembership={plus} onLocation={() => setModal("location")} /></div>}
         {page === "quiz" && <div hidden={Boolean(venue)}><QuizView viewer={viewer} venues={data.venues} clock={clock} run={run} onOpen={openVenue} onSave={save} onExplore={() => navigate("explore")} /></div>}
         {page === "saved" && <section hidden={Boolean(venue)} className="inner-view">
@@ -226,7 +237,7 @@ function FoodWorkspace({ initialData, onSignOut }: {
           </Empty>}
         </section>}
         {page === "plans" && <PlansView plans={data.plans} groups={data.groups} venues={data.venues} viewer={viewer} tab={planTab} setTab={setPlanTab} preselected={planVenue}
-          busy={busy} run={run} onMembership={plus} />}
+          busy={busy} run={run} onRefresh={() => { void run(); }} onMembership={plus} />}
         {page === "submission" && <SubmissionView key={`${form.kind}-${form.venue}`} kind={form.kind} selected={form.venue} venues={data.venues}
           submissions={data.submissions} run={run} busy={busy} onBack={() => { navigate("explore"); if (form.venue) openVenue(form.venue); }} />}
         {page === "profile" && <section className="inner-view" hidden={Boolean(venue)}>
